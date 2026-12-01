@@ -104,7 +104,7 @@ func (e *xmlEmitter) root(r *Root) {
 }
 
 func commonXMLBlockArgs(b *BlockMeta, id int) ([]xml.Attr, error) {
-	attrs := make([]xml.Attr, 1)
+	attrs := make([]xml.Attr, 0, len(b.Attributes)+3)
 	for _, a := range b.Attributes {
 		attrs = append(attrs, attr(a.Name, a.Value))
 	}
