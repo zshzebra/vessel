@@ -6,7 +6,6 @@ import (
 	"io"
 	"math"
 	"strconv"
-	"strings"
 )
 
 func attr(name, value string) xml.Attr {
@@ -42,7 +41,6 @@ func (e *xmlEmitter) fail(err error) {
 	}
 }
 
-// program
 func (e *xmlEmitter) program(p *Program) {
 	prog := e.open("Program", attr("name", p.Name))
 
@@ -51,6 +49,10 @@ func (e *xmlEmitter) program(p *Program) {
 		e.global(g)
 	}
 	e.close(vars)
+
+	for _, p := range p.Roots {
+		e.root(p)
+	}
 
 	expressions := e.open("Expressions")
 	e.close(expressions)
@@ -91,34 +93,94 @@ func (e *xmlEmitter) global(g *Global) {
 	e.close(v)
 }
 
+func (e *xmlEmitter) root(r *Root) {
+	instr := e.open("Instructions")
+	// TODO: Do some validation
+	e.instruction(r.Head)
+	for _, i := range r.Body {
+		e.instruction(i)
+	}
+	e.close(instr)
+}
+
+func commonXMLBlockArgs(b *BlockMeta, id int) ([]xml.Attr, error) {
+	attrs := make([]xml.Attr, 1)
+	for _, a := range b.Attributes {
+		attrs = append(attrs, attr(a.Name, a.Value))
+	}
+	// HACK: A negative ID can be used for blocks that should not have an `id` attribute emitted
+	if id >= 0 {
+		attrs = append(attrs, attr("id", strconv.Itoa(id)))
+	}
+	if b.Style != "" {
+		attrs = append(attrs, attr("style", b.Style))
+	}
+	if b.Pos != nil {
+		x, y := float64(b.Pos.X), float64(b.Pos.Y)
+		if !isFinite(x, y) {
+			return nil, fmt.Errorf("%s (id %d): pos %v,%v is not finite", b.Element, id, b.Pos.X, b.Pos.Y)
+		}
+		attrs = append(attrs, attr("pos", formatNumber(x, 32)+","+formatNumber(y, 32)))
+	}
+	return attrs, nil
+}
+
+func (e *xmlEmitter) instruction(i *Instruction) {
+	attrs, err := commonXMLBlockArgs(&i.BlockMeta, e.id)
+	if err != nil {
+		e.fail(err)
+		return
+	}
+	instruction := e.open(i.Element, attrs...)
+	for _, expression := range i.Args {
+		e.expression(expression)
+	}
+	e.close(instruction)
+	e.id++
+}
+
+func (e *xmlEmitter) expression(x *Expression) {
+	attrs, err := commonXMLBlockArgs(&x.BlockMeta, -1)
+	if err != nil {
+		e.fail(err)
+		return
+	}
+	expression := e.open(x.Element, attrs...)
+	e.close(expression)
+}
+
 func scalarText(s Scalar) (string, string, error) {
 	switch s := s.(type) {
 	case Number:
-		t, err := formatNumber(float64(s))
-		return "number", t, err
+		if !isFinite(float64(s)) {
+			return "", "", fmt.Errorf("number %v is not finite", float64(s))
+		}
+		t := formatNumber(float64(s), 64)
+		return "number", t, nil
 	case Text:
 		return "text", string(s), nil
 	case Bool:
 		return "bool", strconv.FormatBool(bool(s)), nil
 	case Vector:
-		var parts [3]string
-		for i, f := range s {
-			t, err := formatNumber(f)
-			if err != nil {
-				return "", "", err
-			}
-			parts[i] = t
+		if !isFinite(s[0], s[1], s[2]) {
+			return "", "", fmt.Errorf("vector %v is not finite", s)
 		}
-		return "vector", "(" + strings.Join(parts[:], ",") + ")", nil
+		return "vector", "(" + formatNumber(s[0], 64) + ", " + formatNumber(s[1], 64) + ", " + formatNumber(s[2], 64) + ")", nil
 	}
 	return "", "", fmt.Errorf("unsupported value %T", s)
 }
 
-func formatNumber(f float64) (string, error) {
-	if math.IsNaN(f) || math.IsInf(f, 0) {
-		return "", fmt.Errorf("number %v cannot be written", f)
+func isFinite(fs ...float64) bool {
+	for _, f := range fs {
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return false
+		}
 	}
-	return strconv.FormatFloat(f, 'f', -1, 64), nil
+	return true
+}
+
+func formatNumber(f float64, bits int) string {
+	return strconv.FormatFloat(f, 'f', -1, bits)
 }
 
 // XML writes the program as an XML Vizzy document to an [io.Writer].

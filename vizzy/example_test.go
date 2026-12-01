@@ -40,7 +40,7 @@ func ExampleProgram() {
 	//         <I v="2"></I>
 	//         <I v="Hello, World!"></I>
 	//         <I v="false"></I>
-	//         <I v="(1,2,3)"></I>
+	//         <I v="(1, 2, 3)"></I>
 	//       </Items>
 	//     </Variable>
 	//   </Variables>

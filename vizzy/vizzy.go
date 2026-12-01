@@ -61,23 +61,24 @@ type Root struct {
 // Scope is a sequence of instructions run in order, such as an event's or loop's body.
 type Scope []*Instruction
 
-// Instruction is a Vizzy statement block.
-type Instruction struct {
+// BlockMeta is the properties common across all Vizzy block types.
+type BlockMeta struct {
 	Element    string
 	Attributes []Attribute
 	Args       []*Expression
-	Body       Scope
 	Pos        *Vec2
 	Style      string
 }
 
+// Instruction is a Vizzy statement block.
+type Instruction struct {
+	BlockMeta
+	Body Scope
+}
+
 // Expression Vizzy block type.
 type Expression struct {
-	Element    string
-	Attributes []Attribute
-	Args       []*Expression
-	Pos        *Vec2
-	Style      string
+	BlockMeta
 }
 
 // Attributes that apply to only a subset of available Vizzy nodes.
