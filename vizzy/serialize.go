@@ -118,7 +118,7 @@ func commonXMLBlockArgs(b *BlockMeta, id int) ([]xml.Attr, error) {
 	if b.Pos != nil {
 		x, y := float64(b.Pos.X), float64(b.Pos.Y)
 		if !isFinite(x, y) {
-			return nil, fmt.Errorf("%s (id %d): pos %v,%v is not finite", b.Element, id, b.Pos.X, b.Pos.Y)
+			return nil, fmt.Errorf("block %q (id %d): pos %v,%v is not finite", b.Element, id, b.Pos.X, b.Pos.Y)
 		}
 		attrs = append(attrs, attr("pos", formatNumber(x, 32)+","+formatNumber(y, 32)))
 	}
