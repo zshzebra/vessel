@@ -96,9 +96,17 @@ func (e *xmlEmitter) global(g *Global) {
 func (e *xmlEmitter) root(r *Root) {
 	instr := e.open("Instructions")
 	// TODO: Do some validation
-	e.instruction(r.Head)
+	e.block(&r.Head.BlockMeta, &r.Body)
 	for _, i := range r.Body {
-		e.instruction(i)
+		e.block(&i.BlockMeta, &i.Body)
+	}
+	e.close(instr)
+}
+
+func (e *xmlEmitter) scope(s *Scope) {
+	instr := e.open("Instructions")
+	for _, i := range *s {
+		e.block(&i.BlockMeta, &i.Body)
 	}
 	e.close(instr)
 }
@@ -125,28 +133,23 @@ func commonXMLBlockArgs(b *BlockMeta, id int) ([]xml.Attr, error) {
 	return attrs, nil
 }
 
-func (e *xmlEmitter) instruction(i *Instruction) {
-	attrs, err := commonXMLBlockArgs(&i.BlockMeta, e.id)
+// Block handles instructions and expressions.
+// Pass nil in `s` for expressions
+func (e *xmlEmitter) block(m *BlockMeta, s *Scope) {
+	attrs, err := commonXMLBlockArgs(m, e.id)
 	if err != nil {
 		e.fail(err)
 		return
 	}
-	instruction := e.open(i.Element, attrs...)
-	for _, expression := range i.Args {
-		e.expression(expression)
+	block := e.open(m.Element, attrs...)
+	for _, expression := range m.Args {
+		e.block(&expression.BlockMeta, nil)
 	}
-	e.close(instruction)
+	if s != nil && len(*s) != 0 {
+		e.scope(s)
+	}
+	e.close(block)
 	e.id++
-}
-
-func (e *xmlEmitter) expression(x *Expression) {
-	attrs, err := commonXMLBlockArgs(&x.BlockMeta, -1)
-	if err != nil {
-		e.fail(err)
-		return
-	}
-	expression := e.open(x.Element, attrs...)
-	e.close(expression)
 }
 
 func scalarText(s Scalar) (string, string, error) {
