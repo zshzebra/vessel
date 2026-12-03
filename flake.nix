@@ -22,6 +22,9 @@
           packages = [
             pkgs.go
             pkgs.gopls
+
+            pkgs.tree-sitter
+            pkgs.nodejs
           ];
         };
       }
