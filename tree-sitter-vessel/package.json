@@ -5,7 +5,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zshzebra/vessel.git.git"
+    "url": "git+https://github.com/zshzebra/vessel"
   },
   "funding": "",
   "license": "MIT",

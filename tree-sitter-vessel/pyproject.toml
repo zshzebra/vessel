@@ -19,7 +19,7 @@ license.text = "MIT"
 readme = "README.md"
 
 [project.urls]
-Homepage = "https://github.com/zshzebra/vessel.git"
+Homepage = "https://github.com/zshzebra/vessel"
 Funding = ""
 
 [project.optional-dependencies]

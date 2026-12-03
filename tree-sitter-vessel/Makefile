@@ -1,5 +1,5 @@
 LANGUAGE_NAME := tree-sitter-vessel
-HOMEPAGE_URL := https://github.com/zshzebra/vessel.git
+HOMEPAGE_URL := https://github.com/zshzebra/vessel
 VERSION := 0.1.0
 
 # repository

@@ -10,8 +10,41 @@
 export default grammar({
   name: "vessel",
 
+  word: $ => $.identifier,
+  extras: $ => [/\s/],
+  supertypes: $ => [$.expression],
+
   rules: {
-    // TODO: add the actual grammar rules
-    source_file: $ => "hello"
+    source_file: $ => repeat($._item),
+
+    _item: $ => choice(
+      $.global_definition,
+      $.constant_definition,
+    ),
+
+    global_definition: $ => seq(
+      'var',
+      field('name', $.identifier),
+      '=',
+      field('value', $.expression),
+      ';'
+    ),
+
+    constant_definition: $ => seq(
+      'const',
+      field('name', $.identifier),
+      '=',
+      field('value', $.expression),
+      ';'
+    ),
+
+    expression: $ => choice(
+      $.identifier,
+      $.number
+    ),
+
+    identifier: $ => /[a-zA-Z_]+/,
+    
+    number: $ => /\d+/,
   }
 });

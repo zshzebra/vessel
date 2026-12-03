@@ -1,4 +1,4 @@
-module github.com/zshzebra/vessel.git
+module github.com/zshzebra/vessel/tree-sitter-vessel
 
 go 1.22
 

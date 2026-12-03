@@ -25,6 +25,7 @@
 
             pkgs.tree-sitter
             pkgs.nodejs
+            pkgs.typescript-language-server
           ];
         };
       }

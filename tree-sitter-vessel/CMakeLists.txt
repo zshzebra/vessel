@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.13)
 project(tree-sitter-vessel
         VERSION "0.1.0"
         DESCRIPTION "Programming language for Vizzy"
-        HOMEPAGE_URL "https://github.com/zshzebra/vessel.git"
+        HOMEPAGE_URL "https://github.com/zshzebra/vessel"
         LANGUAGES C)
 
 option(BUILD_SHARED_LIBS "Build using shared libraries" ON)

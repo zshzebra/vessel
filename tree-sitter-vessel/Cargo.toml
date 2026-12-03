@@ -7,7 +7,7 @@ license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "vessel"]
 categories = ["parser-implementations", "parsing", "text-editors"]
-repository = "https://github.com/zshzebra/vessel.git"
+repository = "https://github.com/zshzebra/vessel"
 edition = "2021"
 autoexamples = false
 
