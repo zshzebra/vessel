@@ -96,7 +96,7 @@ func (e *xmlEmitter) global(g *Global) {
 func (e *xmlEmitter) root(r *Root) {
 	instr := e.open("Instructions")
 	// TODO: Do some validation
-	e.block(&r.Head.BlockMeta, &r.Body)
+	e.block(&r.Head.BlockMeta, nil)
 	for _, i := range r.Body {
 		e.block(&i.BlockMeta, &i.Body)
 	}
