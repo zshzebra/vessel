@@ -2,22 +2,22 @@ package main
 
 import (
 	"fmt"
+	"os"
 
-	tree_sitter "github.com/tree-sitter/go-tree-sitter"
-	tree_sitter_vessel "github.com/zshzebra/vessel/tree-sitter-vessel/bindings/go"
+	"github.com/zshzebra/vessel/parser"
 )
 
 func main() {
-	code := []byte("var a = 1;")
+	code := []byte("var a = 1;\nvar b = 1024;")
 
-	parser := tree_sitter.NewParser()
-	defer parser.Close()
-	parser.SetLanguage(tree_sitter.NewLanguage(tree_sitter_vessel.Language()))
-
-	tree := parser.Parse(code, nil)
-	defer tree.Close()
-
-	root := tree.RootNode()
-	fmt.Println(root.ToSexp())
-	fmt.Println("has errors:", root.HasError())
+	p := parser.New(code)
+	program, err := p.Parse()
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	if err := program.XML(os.Stdout); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
 }
