@@ -1,0 +1,4 @@
+on FlightStart() {
+	display("Hello World!")
+	display("This is escaped \"!")
+}

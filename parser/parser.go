@@ -242,10 +242,17 @@ func (p *Parser) mapArgument(n *tree_sitter.Node) (*vizzy.Expression, error) {
 			},
 		}, nil
 	case "number":
-		return &vizzy.Expression{
-			Element:    "Constant",
-			Attributes: []vizzy.Attribute{{Name: "number", Value: p.text(n)}},
-		}, nil
+		number, err := p.number(n)
+		if err != nil {
+			return nil, err
+		}
+		return p.constant(number)
+	case "string":
+		text, err := strconv.Unquote(p.text(n))
+		if err != nil {
+			return nil, err
+		}
+		return p.constant(vizzy.Text(text))
 	case "binary_expression":
 		return p.mapBinaryExpression(n)
 	case "unary_expression":
