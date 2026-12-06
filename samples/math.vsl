@@ -1,0 +1,6 @@
+on FlightStart() {
+	display(12 + 12)
+	display(24 * 24 + 6)
+	display(-1 + 2^64)
+	display(!1)
+}

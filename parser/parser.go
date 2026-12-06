@@ -17,10 +17,23 @@ type builtin struct {
 
 var builtins = map[string]builtin{
 	"display": {Element: "DisplayMessage", Style: "display", Arity: 1},
+	// "rand":  "op-rand",
+	// "min":   "op-min",
+	// "max":   "op-max",
+	// "atan2": "op-atan-2",
 }
 
 var events = map[string]string{
 	"FlightStart": "flight-start",
+}
+
+var binaryOperations = map[string]string{
+	"+": "op-add",
+	"-": "op-sub",
+	"/": "op-div",
+	"*": "op-mul",
+	"^": "op-exp",
+	"%": "op-mod",
 }
 
 type Parser struct {
@@ -52,13 +65,13 @@ func (p *Parser) Parse() (*vizzy.Program, error) {
 		node := root.NamedChild(i)
 		switch node.Kind() {
 		case "global_definition":
-			g, err := p.global(node)
+			g, err := p.mapGlobal(node)
 			if err != nil {
 				return nil, err
 			}
 			program.Globals = append(program.Globals, &g)
 		case "event_handler":
-			h, err := p.eventHandler(node)
+			h, err := p.mapEventHandler(node)
 			if err != nil {
 				return nil, err
 			}
@@ -71,7 +84,7 @@ func (p *Parser) Parse() (*vizzy.Program, error) {
 	return program, nil
 }
 
-func (p *Parser) global(n *tree_sitter.Node) (vizzy.Global, error) {
+func (p *Parser) mapGlobal(n *tree_sitter.Node) (vizzy.Global, error) {
 	nameNode, err := p.field(n, "name")
 	if err != nil {
 		return vizzy.Global{}, err
@@ -82,7 +95,7 @@ func (p *Parser) global(n *tree_sitter.Node) (vizzy.Global, error) {
 		return vizzy.Global{}, err
 	}
 
-	value, err := p.expression(valueNode)
+	value, err := p.mapExpression(valueNode)
 	if err != nil {
 		return vizzy.Global{}, err
 	}
@@ -90,7 +103,7 @@ func (p *Parser) global(n *tree_sitter.Node) (vizzy.Global, error) {
 	return vizzy.Global{Name: p.text(nameNode), Value: value}, nil
 }
 
-func (p *Parser) expression(n *tree_sitter.Node) (vizzy.Value, error) {
+func (p *Parser) mapExpression(n *tree_sitter.Node) (vizzy.Value, error) {
 	switch n.Kind() {
 	case "number":
 		v, err := strconv.Atoi(p.text(n))
@@ -103,7 +116,7 @@ func (p *Parser) expression(n *tree_sitter.Node) (vizzy.Value, error) {
 	}
 }
 
-func (p *Parser) eventHandler(n *tree_sitter.Node) (vizzy.Root, error) {
+func (p *Parser) mapEventHandler(n *tree_sitter.Node) (vizzy.Root, error) {
 	eventNode, err := p.field(n, "event")
 	if err != nil {
 		return vizzy.Root{}, err
@@ -117,7 +130,7 @@ func (p *Parser) eventHandler(n *tree_sitter.Node) (vizzy.Root, error) {
 	if err != nil {
 		return vizzy.Root{}, err
 	}
-	statements, err := p.block(bodyNode)
+	statements, err := p.mapBlock(bodyNode)
 	if err != nil {
 		return vizzy.Root{}, err
 	}
@@ -135,7 +148,7 @@ func (p *Parser) eventHandler(n *tree_sitter.Node) (vizzy.Root, error) {
 	}, nil
 }
 
-func (p *Parser) block(n *tree_sitter.Node) (vizzy.Scope, error) {
+func (p *Parser) mapBlock(n *tree_sitter.Node) (vizzy.Scope, error) {
 	var scope vizzy.Scope
 	for i := uint(0); i < n.NamedChildCount(); i++ {
 		statement := n.NamedChild(i)
@@ -179,7 +192,7 @@ func (p *Parser) call(n *tree_sitter.Node) (*vizzy.Instruction, error) {
 
 	var args []*vizzy.Expression
 	for i := uint(0); i < argumentList.NamedChildCount(); i++ {
-		arg, err := p.argument(argumentList.NamedChild(i))
+		arg, err := p.mapArgument(argumentList.NamedChild(i))
 		if err != nil {
 			return nil, err
 		}
@@ -196,7 +209,27 @@ func (p *Parser) call(n *tree_sitter.Node) (*vizzy.Instruction, error) {
 	}, nil
 }
 
-func (p *Parser) argument(n *tree_sitter.Node) (*vizzy.Expression, error) {
+func (p *Parser) number(n *tree_sitter.Node) (vizzy.Number, error) {
+	// FIXME: another magic `64`
+	v, err := strconv.ParseFloat(p.text(n), 64)
+	if err != nil {
+		return 0, p.errorf(n, "bad number %q", p.text(n))
+	}
+	return vizzy.Number(v), nil
+}
+
+func (p *Parser) constant(s vizzy.Scalar) (*vizzy.Expression, error) {
+	name, text, err := vizzy.ScalarText(s)
+	if err != nil {
+		return nil, err
+	}
+	return &vizzy.Expression{
+		Element:    "Constant",
+		Attributes: []vizzy.Attribute{{Name: name, Value: text}},
+	}, nil
+}
+
+func (p *Parser) mapArgument(n *tree_sitter.Node) (*vizzy.Expression, error) {
 	switch n.Kind() {
 	case "identifier":
 		return &vizzy.Expression{
@@ -213,9 +246,100 @@ func (p *Parser) argument(n *tree_sitter.Node) (*vizzy.Expression, error) {
 			Element:    "Constant",
 			Attributes: []vizzy.Attribute{{Name: "number", Value: p.text(n)}},
 		}, nil
+	case "binary_expression":
+		return p.mapBinaryExpression(n)
+	case "unary_expression":
+		return p.mapUnaryExpression(n)
+	default:
+		return nil, p.errorf(n, "unsupported argument %q", n.Kind())
+	}
+}
+
+func (p *Parser) binaryExpression(origin *tree_sitter.Node, operator string, left, right *vizzy.Expression) (*vizzy.Expression, error) {
+	style, ok := binaryOperations[operator]
+	if !ok {
+		return nil, p.errorf(origin, "unsupported operator %q", operator)
+	}
+	return &vizzy.Expression{
+		Element:    "BinaryOp",
+		Attributes: []vizzy.Attribute{{Name: "op", Value: operator}},
+		Style:      style,
+		Args:       []*vizzy.Expression{left, right},
+	}, nil
+}
+
+func (p *Parser) mapBinaryExpression(n *tree_sitter.Node) (*vizzy.Expression, error) {
+	operatorNode, err := p.field(n, "operator")
+	if err != nil {
+		return nil, err
+	}
+	leftNode, err := p.field(n, "left")
+	if err != nil {
+		return nil, err
+	}
+	rightNode, err := p.field(n, "right")
+	if err != nil {
+		return nil, err
 	}
 
-	return nil, nil
+	left, err := p.mapArgument(leftNode)
+	if err != nil {
+		return nil, err
+	}
+
+	right, err := p.mapArgument(rightNode)
+	if err != nil {
+		return nil, err
+	}
+
+	return p.binaryExpression(operatorNode, p.text(operatorNode), left, right)
+
+}
+
+func (p *Parser) mapUnaryExpression(n *tree_sitter.Node) (*vizzy.Expression, error) {
+	operatorNode, err := p.field(n, "operator")
+	if err != nil {
+		return nil, err
+	}
+
+	operandNode, err := p.field(n, "operand")
+	if err != nil {
+		return nil, err
+	}
+
+	operator := p.text(operatorNode)
+
+	operand, err := p.mapArgument(operandNode)
+	if err != nil {
+		return nil, err
+	}
+
+	switch operator {
+	case "-":
+		// handle negative numbers, for example -3
+		if operandNode.Kind() == "number" {
+			v, err := p.number(operandNode)
+			if err != nil {
+				return nil, err
+			}
+			return p.constant(0 - v)
+		}
+
+		// everything else, 0 - <expresion>
+		zero, err := p.constant(vizzy.Number(0))
+		if err != nil {
+			return nil, err
+		}
+		return p.binaryExpression(operandNode, "-", zero, operand)
+	case "!":
+		return &vizzy.Expression{
+			Element: "Not",
+			Style:   "op-not",
+			Args:    []*vizzy.Expression{operand},
+		}, nil
+	default:
+		return nil, p.errorf(n, "unsupported operator %q", p.text(operatorNode))
+	}
 }
 
 func (p *Parser) findSyntaxError(n *tree_sitter.Node) error {

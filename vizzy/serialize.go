@@ -66,7 +66,7 @@ func (e *xmlEmitter) global(g *Global) {
 		v := e.open("Variable", attr("name", g.Name))
 		items := e.open("Items")
 		for _, s := range list {
-			_, text, err := scalarText(s)
+			_, text, err := ScalarText(s)
 			if err != nil {
 				e.fail(fmt.Errorf("global %q: %w", g.Name, err))
 				return
@@ -84,7 +84,7 @@ func (e *xmlEmitter) global(g *Global) {
 	if g.Value != nil {
 		s = g.Value.(Scalar)
 	}
-	name, text, err := scalarText(s)
+	name, text, err := ScalarText(s)
 	if err != nil {
 		e.fail(fmt.Errorf("global %q: %w", g.Name, err))
 		return
@@ -156,7 +156,7 @@ func (e *xmlEmitter) block(m *BlockMeta, s *Scope, isExpression bool) {
 	e.close(block)
 }
 
-func scalarText(s Scalar) (string, string, error) {
+func ScalarText(s Scalar) (string, string, error) {
 	switch s := s.(type) {
 	case Number:
 		if !isFinite(float64(s)) {

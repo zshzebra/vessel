@@ -1,7 +1,7 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
-const PREC = { add: 1, mul: 2, unary: 3, call: 4 };
+const PREC = { add: 1, mul: 2, unary: 3, exp: 4, call: 5 };
 
 export default grammar({
   name: "vessel",
@@ -95,6 +95,8 @@ export default grammar({
         ['-', PREC.add],
         ['*', PREC.mul],
         ['/', PREC.mul],
+        ['^', PREC.exp],
+        ['%', PREC.mul],
       ].map(([op, p]) =>
         prec.left(p, seq(
           field('left', $.expression),
