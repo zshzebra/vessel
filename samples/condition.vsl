@@ -1,0 +1,13 @@
+var i = 0
+
+on FlightStart() {
+	if true {
+		display("This should always occur")
+	}
+
+	if i > 10 {
+		display("It is indeed greater than 10")
+	} else {
+		display("No it is not greater than 10")
+	}
+}
