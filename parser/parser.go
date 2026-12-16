@@ -27,13 +27,25 @@ var events = map[string]string{
 	"FlightStart": "flight-start",
 }
 
-var binaryOperations = map[string]string{
-	"+": "op-add",
-	"-": "op-sub",
-	"/": "op-div",
-	"*": "op-mul",
-	"^": "op-exp",
-	"%": "op-mod",
+type operator struct {
+	Style string
+	Op    string
+}
+
+var binaryOperations = map[string]operator{
+	"+": operator{Style: "op-add", Op: "+"},
+	"-": operator{Style: "op-sub", Op: "-"},
+	"/": operator{Style: "op-div", Op: "/"},
+	"*": operator{Style: "op-mul", Op: "*"},
+	"^": operator{Style: "op-exp", Op: "^"},
+	"%": operator{Style: "op-mod", Op: "%"},
+}
+
+var comparisonOperations = map[string]operator{
+	">":  operator{Style: "op-gt", Op: "g"},
+	"<":  operator{Style: "op-lt", Op: "l"},
+	">=": operator{Style: "op-gte", Op: "ge"},
+	"<=": operator{Style: "op-lte", Op: "le"},
 }
 
 type Parser struct {
@@ -159,11 +171,91 @@ func (p *Parser) mapBlock(n *tree_sitter.Node) (vizzy.Scope, error) {
 				return nil, err
 			}
 			scope = append(scope, instruction)
+		case "if_statement":
+			instruction, err := p.ifStatement(statement, false)
+			if err != nil {
+				return nil, err
+			}
+			scope = append(scope, instruction...)
 		default:
 			return nil, p.errorf(statement, "unhandled statement %q", statement.Kind())
 		}
 	}
 	return scope, nil
+}
+
+func (p *Parser) ifStatement(n *tree_sitter.Node, isElse bool) (vizzy.Scope, error) {
+	// condition node has to be present, as an `Else` has to be present with an `If`.
+	// The `Else` (no condition) is handled in this function, hence why it returns [vizzy.Scope], and not [*vizzy.Instruction].
+	conditionNode, err := p.field(n, "condition")
+	if err != nil {
+		return nil, err
+	}
+
+	consequenceNode, err := p.field(n, "consequence")
+	if err != nil {
+		return nil, err
+	}
+
+	alternativeNode := n.ChildByFieldName("alternative")
+	var scope vizzy.Scope
+	if alternativeNode != nil {
+		switch alternativeNode.Kind() {
+		case "block":
+			var innerScope vizzy.Scope
+			trueConstant, err := p.constant(vizzy.Bool(true))
+			if err != nil {
+				// NOTE: This should not happen, it is "safe" to construct a bool constant
+				return nil, p.errorf(n, "somehow a bool constant emitted an error: %s", err.Error())
+			}
+			innerScope, err = p.mapBlock(alternativeNode)
+			scope = vizzy.Scope{
+				&vizzy.Instruction{
+					Element: "ElseIf",
+					Style:   "else",
+					Args:    []*vizzy.Expression{trueConstant},
+					Body:    innerScope,
+				},
+			}
+		case "if_statement":
+			scope, err = p.ifStatement(alternativeNode, true)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	args := make([]*vizzy.Expression, 0, 1)
+	if conditionNode != nil {
+		condition, err := p.mapArgument(conditionNode)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, condition)
+	}
+
+	consequence, err := p.mapBlock(consequenceNode)
+	if err != nil {
+		return nil, err
+	}
+
+	element := "If"
+	style := "if"
+	if isElse {
+		element = "ElseIf"
+		style = "else-if"
+	}
+
+	output := vizzy.Scope{
+		&vizzy.Instruction{
+			Element: element,
+			Style:   style,
+			Args:    args,
+			Body:    consequence,
+		},
+	}
+	output = append(output, scope...)
+	return output, nil
 }
 
 func (p *Parser) expressionStatement(n *tree_sitter.Node) (*vizzy.Instruction, error) {
@@ -262,15 +354,27 @@ func (p *Parser) mapArgument(n *tree_sitter.Node) (*vizzy.Expression, error) {
 	}
 }
 
-func (p *Parser) binaryExpression(origin *tree_sitter.Node, operator string, left, right *vizzy.Expression) (*vizzy.Expression, error) {
-	style, ok := binaryOperations[operator]
-	if !ok {
-		return nil, p.errorf(origin, "unsupported operator %q", operator)
+func (p *Parser) binaryExpression(origin *tree_sitter.Node, op string, left, right *vizzy.Expression) (*vizzy.Expression, error) {
+	binary, isBinary := binaryOperations[op]
+	comparison, isComparison := comparisonOperations[op]
+	if !isBinary && !isComparison {
+		return nil, p.errorf(origin, "unsupported operator %q", op)
+	}
+	// NOTE: Assume operator is not present in BOTH binary and comparison sets
+	var element string
+	var parsedOp operator
+	if isBinary {
+		element = "BinaryOp"
+		parsedOp = binary
+	}
+	if isComparison {
+		element = "Comparison"
+		parsedOp = comparison
 	}
 	return &vizzy.Expression{
-		Element:    "BinaryOp",
-		Attributes: []vizzy.Attribute{{Name: "op", Value: operator}},
-		Style:      style,
+		Element:    element,
+		Attributes: []vizzy.Attribute{{Name: "op", Value: parsedOp.Op}},
+		Style:      parsedOp.Style,
 		Args:       []*vizzy.Expression{left, right},
 	}, nil
 }

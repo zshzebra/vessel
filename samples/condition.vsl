@@ -7,7 +7,9 @@ on FlightStart() {
 
 	if i > 10 {
 		display("It is indeed greater than 10")
+	} else if i <= 15 {
+	    display("It is indeed not huge")
 	} else {
-		display("No it is not greater than 10")
+		display("It is huge")
 	}
 }
