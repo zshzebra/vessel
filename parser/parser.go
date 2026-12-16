@@ -184,7 +184,7 @@ func (p *Parser) mapBlock(n *tree_sitter.Node) (vizzy.Scope, error) {
 	return scope, nil
 }
 
-func (p *Parser) ifStatement(n *tree_sitter.Node, isElse bool) (vizzy.Scope, error) {
+func (p *Parser) ifStatement(n *tree_sitter.Node, isAlternative bool) (vizzy.Scope, error) {
 	// condition node has to be present, as an `Else` has to be present with an `If`.
 	// The `Else` (no condition) is handled in this function, hence why it returns [vizzy.Scope], and not [*vizzy.Instruction].
 	conditionNode, err := p.field(n, "condition")
@@ -241,7 +241,7 @@ func (p *Parser) ifStatement(n *tree_sitter.Node, isElse bool) (vizzy.Scope, err
 
 	element := "If"
 	style := "if"
-	if isElse {
+	if isAlternative {
 		element = "ElseIf"
 		style = "else-if"
 	}
