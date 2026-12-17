@@ -349,6 +349,8 @@ func (p *Parser) mapArgument(n *tree_sitter.Node) (*vizzy.Expression, error) {
 		return p.mapBinaryExpression(n)
 	case "unary_expression":
 		return p.mapUnaryExpression(n)
+	case "parenthesized_expression":
+		return p.mapArgument(n.NamedChild(0))
 	default:
 		return nil, p.errorf(n, "unsupported argument %q", n.Kind())
 	}
